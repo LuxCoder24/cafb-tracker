@@ -1,5 +1,7 @@
 # CAFB pantry delivery alerts: prototype (simulated data)
 
+**Live demo:** https://luxcoder24.github.io/cafb-tracker/
+
 Gives pantry volunteers an accurate ~30-minute heads-up before a CAFB truck arrives.
 **Everything runs on fake data.** No Wise Systems credentials or Google API key are needed.
 
