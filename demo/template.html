@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pantry Delivery Alerts – prototype (simulated data)</title>
+<style>/*LEAFLET_CSS*/</style>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--ink:#191919;--ink2:#666;--line:#e4e4e0;--accent:#257de0;--good:#0a7d22;--warn:#b25e00;--smart:#6a4ce2;--base:#8c8c8c}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:17px;margin:0}header .sim{font-size:12px;color:var(--warn);background:#fff4e5;border:1px solid #f5d4a8;border-radius:12px;padding:2px 10px}
+.clock{font-variant-numeric:tabular-nums;font-size:22px;font-weight:600;min-width:100px}
+.controls{display:flex;align-items:center;gap:8px;margin-left:auto}
+button,select,input{font:inherit}button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+#scrub{width:260px}
+nav{display:flex;gap:4px;padding:0 20px;background:#fff;border-bottom:1px solid var(--line)}
+nav button{border:none;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px;color:var(--ink2)}
+nav button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.tab{display:none;padding:16px 20px}.tab.on{display:block}
+#ops{display:none;grid-template-columns:1fr 540px;gap:16px}#ops.on{display:grid}
+#map{height:calc(100vh - 150px);min-height:480px;border-radius:12px;border:1px solid var(--line);background:#e9ecef}
+.panel{height:calc(100vh - 150px);overflow:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+table{border-collapse:collapse;width:100%}td,th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left;font-size:12.5px;vertical-align:top}
+th{color:var(--ink2);font-weight:500}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.muted{color:var(--ink2)}.small{font-size:12px}
+.pill{display:inline-block;border-radius:10px;padding:0 7px;font-size:11.5px;border:1px solid var(--line);white-space:nowrap}
+.pill.alert{background:#efeafd;border-color:#cfc3f7;color:#4a2fb8}.pill.done{background:#e8f5ea;border-color:#bfe2c5;color:var(--good)}
+.pill.here{background:#e6f0fc;border-color:#b9d4f5;color:#1b5fae}.pill.late{background:#fff4e5;border-color:#f5d4a8;color:var(--warn)}
+.truck-label{background:#fff;border:2px solid;border-radius:8px;padding:1px 6px;font-weight:600;font-size:12px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+/* hub */
+#hub .grid{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:16px;align-items:start}
+.big{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.bar{height:8px;background:#eee;border-radius:4px;overflow:hidden;margin:10px 0}.bar>div{height:100%;background:var(--accent)}
+.vol{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}.vol .grow{flex:1}
+.vol input[type=checkbox]{width:16px;height:16px}
+form.add{display:flex;gap:6px;margin-top:10px}form.add input{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+.phone{background:#f2f2f7;border-radius:18px;padding:14px;min-height:300px;max-height:calc(100vh - 230px);overflow:auto}
+.sms{background:#fff;border-radius:14px;padding:8px 11px;margin:0 0 8px;box-shadow:0 1px 1px rgba(0,0,0,.06);font-size:13px}
+.sms.delay{border-left:3px solid var(--warn)}.sms .meta{font-size:11px;color:var(--ink2);margin-bottom:2px}
+/* accuracy */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.tile .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}.tile .l{color:var(--ink2);font-size:12.5px}
+.tile .cmp{font-size:12.5px;color:var(--ink2)}
+.hist{position:relative}.hist svg{width:100%;height:auto;display:block}
+.tip{position:absolute;pointer-events:none;background:#191919;color:#fff;font-size:12px;padding:5px 8px;border-radius:6px;display:none;white-space:nowrap}
+.legend{display:flex;gap:14px;font-size:12.5px;color:var(--ink2);margin:4px 0 8px}.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+@media (max-width:1100px){#ops.on{grid-template-columns:1fr}#hub .grid{grid-template-columns:1fr}.tiles{grid-template-columns:1fr 1fr}.panel{height:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Pantry Delivery Alerts</h1><span class="sim">Prototype · simulated data</span>
+  <div class="controls">
+    <div class="clock" id="clock">7:00 AM</div>
+    <button class="primary" id="play">▶ Play</button>
+    <select id="speed" title="Playback speed"><option value="30">30×</option><option value="60" selected>60×</option><option value="180">180×</option><option value="600">600×</option></select>
+    <input type="range" id="scrub" min="0" max="1" step="1" value="0" aria-label="Time of day">
+    <button id="reset" title="Back to 7:00 AM">↺</button>
+  </div>
+</header>
+<nav>
+  <button data-tab="ops" class="on">Operations map</button>
+  <button data-tab="hub">Pantry Hub (coordinator view)</button>
+  <button data-tab="acc">How accurate is it?</button>
+  <button data-tab="how">How it works</button>
+</nav>
+
+<section class="tab on" id="ops">
+  <div id="map"></div>
+  <div class="panel" id="routes"></div>
+</section>
+
+<section class="tab" id="hub">
+  <div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <strong>Signed in as coordinator for</strong>
+    <select id="pantry"></select>
+    <span class="muted small">Each pantry sees only its own delivery and its own volunteers.</span>
+  </div>
+  <div class="grid">
+    <div class="card" id="delivery"></div>
+    <div class="card">
+      <h3>Volunteers who get the heads-up</h3>
+      <div class="muted small">Alert goes out about <strong>30 min</strong> before arrival, plus an update if the truck slips 10+ min.</div>
+      <div id="vols"></div>
+      <form class="add" id="addvol">
+        <input id="vname" placeholder="Name" required>
+        <input id="vphone" placeholder="Phone, e.g. 202-555-0142" required>
+        <button class="primary">Add</button>
+      </form>
+      <div class="muted small" style="margin-top:8px">New numbers get a "Reply YES to receive delivery alerts" text first (consent). In this demo, YES arrives automatically after a few seconds.</div>
+    </div>
+    <div class="card">
+      <h3>Texts sent today</h3>
+      <div class="phone" id="phone"></div>
+    </div>
+  </div>
+</section>
+
+<section class="tab" id="acc">
+  <div class="card small" id="accnote"></div>
+  <div class="tiles" id="tiles"></div>
+  <div class="card">
+    <h3>When did the 30-minute heads-up actually arrive?</h3>
+    <div class="muted small">Minutes between the alert and the truck's real arrival, for every simulated alert. Shaded band = 25–40 min (the sweet spot).</div>
+    <div class="legend"><span style="--c:var(--smart)">History-aware ETA (this system)</span><span style="--c:var(--base)">Maps-only ETA + flat 15-min stops</span></div>
+    <div class="hist" id="hist"></div>
+  </div>
+  <div class="card">
+    <h3>What the history model learned</h3>
+    <div class="grid2" id="learned"></div>
+  </div>
+</section>
+
+<section class="tab" id="how">
+  <div class="card" style="max-width:900px">
+    <h3>Pipeline</h3>
+    <ol>
+      <li><strong>Ingest from Wise Systems.</strong> Poll <code>GET /drivers</code> and <code>GET /driver/{id}</code> every 1–2 min for each active truck's GPS position and stop schedule (switch to webhooks if Wise confirms the events exist). Demo: simulated GPS.</li>
+      <li><strong>History model.</strong> From past <code>GET /driver/{id}/report/{date}</code> data, learn each pantry's typical unload time (dwell) and how much slower trucks really are than Google's estimate, by hour of day. Demo: 60 simulated weekdays.</li>
+      <li><strong>Live drive time.</strong> Google Routes API (traffic-aware) for the remaining legs of active trucks. Demo: a mock with rush-hour slowdowns, no API key.</li>
+      <li><strong>ETA with a range.</strong> Drive time × learned correction + learned dwell at every stop still ahead, simulated 200 times to get a likely time and a range. If the truck is already at a stop, it uses how long it has been there.</li>
+      <li><strong>Alert.</strong> When even the optimistic ETA is 30 min away, text the pantry's volunteers once. Send one update if the ETA slips by 10+ min.</li>
+      <li><strong>Pantry Hub.</strong> Coordinators see their delivery live and manage their own volunteer numbers, so CAFB never has to collect them.</li>
+    </ol>
+    <h3>Not real yet (open questions for CAFB)</h3>
+    <ul>
+      <li>Wise API credentials, rate limits, webhook event names, and how pantries map to Wise stop IDs are unconfirmed.</li>
+      <li>Accuracy numbers on the "How accurate" tab come from simulated data with made-up variability. Real numbers need a few weeks of real Wise history.</li>
+      <li>Texting needs a provider (e.g. Twilio), US carrier registration (A2P 10DLC), and opt-in / STOP handling.</li>
+    </ul>
+  </div>
+</section>
+
+<script>/*LEAFLET_JS*/</script>
+<script>/*DATA_JS*/</script>
+<script>
+const S = window.SIM;
+const T0 = Math.min(...S.routes.map(r => r.frames[0].t));
+const T1 = Math.max(...S.routes.map(r => r.frames[r.frames.length - 1].t));
+let now = T0, playing = false, last = null;
+const $ = s => document.querySelector(s);
+const fmt = m => { m = Math.round(m); let h = Math.floor(m / 60), mm = m % 60; return ((h + 11) % 12 + 1) + ":" + String(mm).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
+const byStop = {}; S.routes.forEach(r => r.stops.forEach((s, i) => byStop[s.id] = { ...s, route: r, i }));
+
+// ---------- tabs ----------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.id === b.dataset.tab));
+  if (b.dataset.tab === "ops") setTimeout(() => map.invalidateSize(), 50);
+  if (b.dataset.tab === "acc") drawHist();
+});
+
+// ---------- clock ----------
+const scrub = $("#scrub"); scrub.min = T0; scrub.max = T1;
+scrub.oninput = () => { now = +scrub.value; render(); };
+$("#play").onclick = () => { playing = !playing; $("#play").textContent = playing ? "❚❚ Pause" : "▶ Play"; last = null; if (playing) requestAnimationFrame(tick); };
+$("#reset").onclick = () => { now = T0; render(); };
+function tick(ts) {
+  if (!playing) return;
+  if (last != null) now = Math.min(T1, now + (ts - last) / 1000 * (+$("#speed").value) / 60);
+  last = ts; render();
+  if (now >= T1) { playing = false; $("#play").textContent = "▶ Play"; return; }
+  requestAnimationFrame(tick);
+}
+function frameAt(r, t) { const i = Math.max(0, Math.min(r.frames.length - 1, Math.floor(t - r.frames[0].t))); return r.frames[i]; }
+
+// ---------- map ----------
+const map = L.map("map", { zoomControl: true });
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap contributors" }).addTo(map);
+const all = [S.warehouse.latlng];
+L.marker(S.warehouse.latlng, { icon: L.divIcon({ className: "", html: '<div class="truck-label" style="border-color:#191919">🏭 CAFB warehouse</div>', iconSize: null, iconAnchor: [60, 12] }) }).addTo(map);
+const stopMarkers = {}, truckMarkers = {};
+S.routes.forEach(r => {
+  L.polyline([S.warehouse.latlng, ...r.stops.map(s => s.latlng)], { color: r.color, weight: 2, opacity: .45, dashArray: "4 6" }).addTo(map);
+  r.stops.forEach(s => {
+    all.push(s.latlng);
+    stopMarkers[s.id] = L.circleMarker(s.latlng, { radius: 8, color: r.color, weight: 2, fillColor: "#fff", fillOpacity: 1 }).addTo(map).bindTooltip("");
+  });
+  truckMarkers[r.id] = L.marker(S.warehouse.latlng, { zIndexOffset: 1000, icon: L.divIcon({ className: "", html: `<div class="truck-label" style="border-color:${r.color}">🚚 ${r.driver}</div>`, iconSize: null, iconAnchor: [40, 12] }) }).addTo(map);
+});
+map.fitBounds(all, { padding: [30, 30] });
+
+// ---------- helpers ----------
+function alertFor(r, sid, t, list = "alerts") { return r[list].filter(a => a.stop_id === sid && a.time <= t); }
+function stopStatus(r, s, f, t) {
+  if (t >= s.actual_leave) return "done";
+  if (t >= s.actual_arrive) return "here";
+  return "upcoming";
+}
+
+// ---------- render ----------
+function render() {
+  $("#clock").textContent = fmt(now); scrub.value = now;
+  let html = "";
+  S.routes.forEach(r => {
+    const f = frameAt(r, now);
+    truckMarkers[r.id].setLatLng(f.pos);
+    const doneN = r.stops.filter(s => now >= s.actual_leave).length;
+    html += `<div class="card"><h3><span class="dot" style="background:${r.color}"></span>${r.driver} <span class="muted small" style="font-weight:400">· ${doneN}/${r.stops.length} stops done · typical route ${Math.floor(r.typical_minutes / 60)}h ${r.typical_minutes % 60}m</span></h3>
+      <table><tr><th>Pantry · window</th><th>Smart ETA</th><th>Maps-only</th><th>Status</th></tr>`;
+    r.stops.forEach(s => {
+      const st = stopStatus(r, s, f, now), p = f.pred[s.id], b = f.base[s.id];
+      const sent = alertFor(r, s.id, now), delayed = sent.some(a => a.type === "delay");
+      let eta = "–", base = "–", status = "";
+      if (st === "upcoming" && p) { eta = `<strong>${fmt(p[1])}</strong><br><span class="muted">${fmt(p[0])}–${fmt(p[2])}</span>`; base = b ? fmt(b) : "–"; }
+      if (st !== "upcoming") { eta = `arrived ${fmt(s.actual_arrive)}`; }
+      if (st === "done") status = '<span class="pill done">delivered</span>';
+      else if (st === "here") status = `<span class="pill here">unloading ${Math.round(now - s.actual_arrive)} min</span>`;
+      else if (sent.length) status = `<span class="pill alert">🔔 alerted ${fmt(sent[0].time)}</span>` + (delayed ? ' <span class="pill late">delay update</span>' : "");
+      if (st !== "upcoming") {
+        const h = alertFor(r, s.id, 1e9).find(a => a.type === "heads_up"), bh = alertFor(r, s.id, 1e9, "baseline_alerts").find(a => a.type === "heads_up");
+        if (h) base = `<span class="small">warned ${Math.round(s.actual_arrive - h.time)} min ahead<br><span class="muted">maps-only: ${bh ? Math.round(s.actual_arrive - bh.time) : "–"} min</span></span>`;
+      }
+      html += `<tr><td>${s.name}<br><span class="muted small num">${s.window}</span></td><td class="num">${eta}</td><td class="num">${base}</td><td>${status}</td></tr>`;
+      const m = stopMarkers[s.id];
+      m.setStyle({ fillColor: st === "done" ? r.color : st === "here" ? "#ffe08a" : sent.length ? "#cfc3f7" : "#fff" });
+      m.setTooltipContent(`<strong>${s.name}</strong><br>${st === "upcoming" && p ? "ETA " + fmt(p[1]) : st}`);
+    });
+    html += "</table></div>";
+  });
+  $("#routes").innerHTML = html;
+  renderHub();
+}
+
+// ---------- Pantry Hub ----------
+const sel = $("#pantry");
+S.routes.forEach(r => r.stops.forEach(s => sel.add(new Option(`${s.name} (${r.driver})`, s.id))));
+sel.value = "P206";
+sel.onchange = () => renderHub(true);
+const KEY = "cafb-demo-volunteers-v1";
+let vols = JSON.parse(localStorage.getItem(KEY) || "null") || {};
+function volsFor(id) {
+  if (!vols[id]) vols[id] = [
+    { name: "Maria (coordinator)", phone: "202-555-0101", on: true, ok: true, added: 0 },
+    { name: "Dev", phone: "202-555-0134", on: true, ok: true, added: 0 },
+    { name: "Sam", phone: "301-555-0177", on: false, ok: true, added: 0 }];
+  return vols[id];
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(vols)); }
+$("#addvol").onsubmit = e => {
+  e.preventDefault();
+  const v = { name: $("#vname").value.trim(), phone: $("#vphone").value.trim(), on: true, ok: false, added: Date.now() };
+  volsFor(sel.value).push(v); save(); $("#vname").value = $("#vphone").value = ""; renderHub(true);
+  setTimeout(() => { v.ok = true; save(); renderHub(true); }, 3500);
+};
+let hubKey = "";
+function renderHub(force) {
+  const s = byStop[sel.value], r = s.route, f = frameAt(r, now), p = f.pred[s.id], st = stopStatus(r, s, f, now);
+  const ahead = st === "upcoming" ? r.stops.slice(0, s.i).filter(x => now < x.actual_leave).length : 0;
+  let big, sub;
+  if (st === "done") { big = "Delivered"; sub = `Arrived ${fmt(s.actual_arrive)}, left ${fmt(s.actual_leave)}`; }
+  else if (st === "here") { big = "Truck is here"; sub = `Arrived ${fmt(s.actual_arrive)}`; }
+  else if (now < r.frames[0].t + 1 || !p) { big = "—"; sub = "Truck hasn't left the warehouse yet"; }
+  else { big = fmt(p[1]); sub = `Likely between ${fmt(p[0])} and ${fmt(p[2])} · about ${Math.round(p[1] - now)} min away`; }
+  const progress = Math.min(100, Math.round(100 * r.stops.filter(x => now >= x.actual_leave).length / r.stops.length));
+  $("#delivery").innerHTML = `<h3>Today's delivery</h3>
+    <div class="muted small">${r.driver} · scheduled window ${s.window}</div>
+    <div class="big" style="margin-top:8px">${big}</div><div>${sub}</div>
+    <div class="bar"><div style="width:${progress}%"></div></div>
+    <div class="small muted">${st === "upcoming" ? (ahead ? `${ahead} stop${ahead > 1 ? "s" : ""} ahead of you` : "You're the next stop") : ""}</div>
+    <div class="small" style="margin-top:10px">Typical unload here: <strong>${s.median_dwell} min</strong> (from ${s.samples} past visits)</div>`;
+  // volunteers
+  const vs = volsFor(s.id);
+  $("#vols").innerHTML = vs.map((v, i) => `<div class="vol"><input type="checkbox" data-i="${i}" ${v.on ? "checked" : ""} title="Send alerts"><div class="grow">${esc(v.name)}<div class="muted small num">${esc(v.phone)}</div></div>${v.ok ? '<span class="pill done">opted in</span>' : '<span class="pill late">waiting for YES</span>'}<button data-del="${i}" title="Remove">✕</button></div>`).join("");
+  $("#vols").querySelectorAll("input").forEach(c => c.onchange = () => { vs[c.dataset.i].on = c.checked; save(); renderHub(true); });
+  $("#vols").querySelectorAll("button").forEach(b => b.onclick = () => { vs.splice(+b.dataset.del, 1); save(); renderHub(true); });
+  // texts (only re-render when something changed)
+  const evs = r.alerts.filter(a => a.stop_id === s.id && a.time <= now);
+  const recips = vs.filter(v => v.on && v.ok);
+  const key = s.id + "|" + evs.length + "|" + recips.map(v => v.phone).join(",");
+  if (!force && key === hubKey) return; hubKey = key;
+  $("#phone").innerHTML = evs.length ? evs.map(a => `<div class="sms ${a.type}"><div class="meta">${fmt(a.time)} · to ${recips.length} volunteer${recips.length === 1 ? "" : "s"}: ${recips.map(v => esc(v.name.split(" ")[0])).join(", ") || "nobody opted in"}</div>${esc(a.text)} Reply STOP to opt out.</div>`).join("")
+    : `<div class="muted small">No alerts yet. The first text goes out about 30 minutes before the truck arrives.</div>`;
+}
+function esc(x) { return String(x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+// ---------- accuracy ----------
+const A = S.accuracy, sm = A.blended, bs = A.baseline;
+$("#accnote").innerHTML = `<strong>Simulated test:</strong> ${sm.n} pantry deliveries (25 fresh simulated weekdays × 3 trucks), scored against the "true" arrival times. These numbers show the method works; real accuracy can only be measured on CAFB's real Wise data.`;
+const tile = (v, l, c) => `<div class="card tile"><div class="v">${v}</div><div class="l">${l}</div><div class="cmp">${c}</div></div>`;
+$("#tiles").innerHTML =
+  tile(sm.eta_mae + " min", "Average ETA error when the truck is 20–60 min away", `Maps-only: ${bs.eta_mae} min`) +
+  tile(sm.pct_25_40 + "%", "Heads-ups that arrived 25–40 min before the truck", `Maps-only: ${bs.pct_25_40}%`) +
+  tile(sm.pct_over_45 + "%", "Too early (more than 45 min of waiting)", `Maps-only: ${bs.pct_over_45}%`) +
+  tile(sm.pct_under_25 + "%", "Too late (less than 25 min notice)", `Maps-only: ${bs.pct_under_25}% · tunable trade-off`);
+function drawHist() {
+  const el = $("#hist"), W = el.clientWidth || 900, rowH = 130, padL = 230, padR = 20, top = 10, H = top + rowH * 2 + 34;
+  const lo = 5, hi = 75, bw = 5, bins = (hi - lo) / bw;
+  const count = vals => { const c = Array(bins).fill(0); vals.forEach(v => { const k = Math.min(bins - 1, Math.max(0, Math.floor((v - lo) / bw))); c[k]++; }); return c; };
+  const rows = [["History-aware ETA", sm.values, "var(--smart)"], ["Maps-only ETA", bs.values, "var(--base)"]].map(([n, v, c]) => [n, count(v), c, v.length]);
+  const maxC = Math.max(...rows.flatMap(r => r[1]));
+  const x = v => padL + (v - lo) / (hi - lo) * (W - padL - padR);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Histogram of alert lead times">`;
+  svg += `<rect x="${x(25)}" y="${top}" width="${x(40) - x(25)}" height="${rowH * 2}" fill="#2e9e44" opacity=".08"/>`;
+  svg += `<line x1="${x(30)}" x2="${x(30)}" y1="${top}" y2="${top + rowH * 2}" stroke="#191919" stroke-dasharray="3 3" opacity=".5"/>`;
+  svg += `<text x="${x(30) + 4}" y="${top + 12}" font-size="11" fill="#666">30-min target</text>`;
+  rows.forEach(([name, c, col, n], ri) => {
+    const y0 = top + rowH * (ri + 1) - 8;
+    svg += `<text x="${padL - 12}" y="${y0 - rowH / 2 + 10}" text-anchor="end" font-size="13" fill="#191919">${name}</text>`;
+    svg += `<line x1="${padL}" x2="${W - padR}" y1="${y0}" y2="${y0}" stroke="#ccc"/>`;
+    c.forEach((k, i) => {
+      const h = k / maxC * (rowH - 24), bx = x(lo + i * bw) + 1, bwPx = x(lo + bw) - x(lo) - 2;
+      const label = `${name}: ${k} alerts (${Math.round(100 * k / n)}%) arrived ${lo + i * bw}–${lo + (i + 1) * bw} min before the truck`;
+      svg += `<g class="b" data-t="${label}"><rect x="${bx}" y="${top + rowH * ri}" width="${bwPx}" height="${rowH}" fill="transparent"/>`;
+      if (k) svg += `<path d="M${bx},${y0} v${-(h - 4)} q0,-4 4,-4 h${bwPx - 8} q4,0 4,4 v${h - 4} z" fill="${col}"/>`;
+      svg += `</g>`;
+    });
+  });
+  for (let v = 10; v <= 70; v += 10) svg += `<text x="${x(v)}" y="${top + rowH * 2 + 14}" text-anchor="middle" font-size="11" fill="#666">${v}</text>`;
+  svg += `<text x="${(padL + W) / 2}" y="${H - 2}" text-anchor="middle" font-size="11.5" fill="#666">minutes of warning before the truck actually arrived (simulated)</text></svg><div class="tip" id="tip"></div>`;
+  el.innerHTML = svg;
+  const tip = $("#tip");
+  el.querySelectorAll("g.b").forEach(g => {
+    g.onmousemove = e => { const bb = el.getBoundingClientRect(); tip.style.display = "block"; tip.textContent = g.dataset.t; tip.style.left = Math.min(e.clientX - bb.left + 12, bb.width - 330) + "px"; tip.style.top = (e.clientY - bb.top - 30) + "px"; };
+    g.onmouseleave = () => tip.style.display = "none";
+  });
+}
+window.addEventListener("resize", () => { if ($("#acc").classList.contains("on")) drawHist(); });
+const rh = S.ratio_by_hour;
+$("#learned").innerHTML = `<p class="small">Trucks were <strong>${Math.round((Object.values(rh).reduce((a, b) => a + b, 0) / Object.values(rh).length - 1) * 100)}% slower</strong> than the Maps estimate on average (box truck, parking, loading docks). By departure hour: ${Object.entries(rh).map(([h, v]) => `${fmt(h * 60)} ×${v}`).join(" · ")}.</p>
+  <table><tr><th>Pantry</th><th>Typical unload</th><th>Slow day (80th pct)</th><th>Past visits</th></tr>${S.routes.flatMap(r => r.stops).map(s => `<tr><td>${s.name}</td><td class="num">${s.median_dwell} min</td><td class="num">${s.p80_dwell} min</td><td class="num">${s.samples}</td></tr>`).join("")}</table>
+  <p class="small muted">Maps-only assumes 15 min at every stop. Real stops in this simulation range from about 14 to 35 min, which is why per-pantry history matters.</p>`;
+
+render();
+</script>
+</body>
+</html>
